@@ -1,13 +1,22 @@
 from fastapi import FastAPI, status, HTTPException, Header, Depends
 from pydantic import BaseModel
+from enum import Enum
+import logging
 
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logger = logging.getLogger("fastapi")
+
+logger.info('Mensagem informativa')
+logger.warning('Mensagem de alerta')
+logger.error('Mensagem de erro')
+logger.critical('Mensagem crítica')
 
 API_TOKEN = "123"
-
 
 def common_api_token(api_token: str):
     
     if api_token != API_TOKEN:
+        logger.warning("Tentativa de acesso com token inválido")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, 
             detail="Token de autenticação inválido"
@@ -40,11 +49,12 @@ class Numeros(BaseModel):
 
 
 class Resultado(BaseModel):
-    resultado: int
+    resultado: int | float
 
 
 @app.get("/teste")
 def hello_world():
+    logger.info("Endpoint /teste acessado")
     return {"mensagem": "Hello World"}
 
 
@@ -58,7 +68,10 @@ def hello_world():
           status_code=status.HTTP_200_OK,
           deprecated=True)
 def soma(numero1: int, numero2: int):
+    logger.warning("Endpoint depreciado /soma/v1 utilizado; prefira /soma/v3")
+    logger.info(f"Soma v1 solicitada: numero1={numero1}, numero2={numero2}")
     total = numero1 + numero2
+    logger.info(f"Soma v1 concluída: resultado={total}")
     return {"resultado": total}
 
 
@@ -66,7 +79,9 @@ def soma(numero1: int, numero2: int):
 # http://localhost:8000/soma/v2?numero1=3&numero2=3
 @app.post("/soma/v2", tags=["Operações Matemáticas"], status_code=status.HTTP_200_OK)
 def soma_formato2(numero1: int, numero2: int) -> Resultado:
+    logger.info(f"Soma v2 solicitada: numero1={numero1}, numero2={numero2}")
     total = numero1 + numero2
+    logger.info(f"Soma v2 concluída: resultado={total}")
     return {"resultado": total}
 
 
@@ -80,17 +95,61 @@ def soma_formato2(numero1: int, numero2: int) -> Resultado:
 def soma_formato3(
         numeros: Numeros
     ):
-    
+    logger.info(f"Soma v3 solicitada: numero1={numeros.numero1}, numero2={numeros.numero2}")
     total = numeros.numero1 + numeros.numero2
+    logger.info(f"Soma v3 concluída: resultado={total}")
     return {"resultado": total}
 
 
-@app.post("/divisao", tags=["Operações Matemáticas"], status_code=status.HTTP_200_OK, response_model=Resultado)
+@app.post(
+    "/v1/divisao",
+    tags=["Operações Matemáticas"],
+    status_code=status.HTTP_200_OK,
+    response_model=Resultado
+)
 def divisao(numeros: Numeros):
+    logger.info(f"Divisão solicitada: numero1={numeros.numero1}, numero2={numeros.numero2}")
 
     if numeros.numero2 == 0:
+        logger.error(f"Tentativa de divisão por zero: numero1={numeros.numero1}")
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, 
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail="Não é permitido realizar divisão por zero")
 
-    return {"resultado": numeros.numero1 / numeros.numero2}
+    resultado = numeros.numero1 / numeros.numero2
+    logger.info(f"Divisão concluída: resultado={resultado}")
+    return {"resultado": resultado}
+
+from enum import Enum
+class TipoOperacao(str, Enum):
+    soma = "soma"
+    subtracao = "subtracao"
+    multiplicacao = "multiplicacao"
+    divisao = "divisao"
+
+@app.post(
+    "/v1/operacao_matematica",
+    tags=["Operações Matemáticas"],
+    status_code=status.HTTP_200_OK,
+    response_model=Resultado
+)
+def operacao_matematica(numeros: Numeros, operacao: TipoOperacao):
+    logger.info(
+        f"Operação matemática solicitada: operacao={operacao.value}, "
+        f"numero1={numeros.numero1}, numero2={numeros.numero2}"
+    )
+
+    if operacao == TipoOperacao.soma:
+        resultado = soma_formato3(numeros)["resultado"]
+
+    elif operacao == TipoOperacao.subtracao:
+        resultado = numeros.numero1 - numeros.numero2
+
+    elif operacao == TipoOperacao.multiplicacao:
+        resultado = numeros.numero1 * numeros.numero2
+
+    elif operacao == TipoOperacao.divisao:
+        resultado = divisao(numeros)["resultado"]
+
+    logger.info(f"Operação {operacao.value} concluída: resultado={resultado}")
+    return {"resultado": resultado}
