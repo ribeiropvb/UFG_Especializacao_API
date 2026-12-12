@@ -2,11 +2,10 @@ import logging
 import os
 import secrets
 from enum import Enum
+from typing import Annotated
 
 import groq
 from dotenv import load_dotenv
-from typing import Annotated
-
 from fastapi import Depends, FastAPI, Header, HTTPException, status
 from pydantic import BaseModel, Field
 
@@ -22,13 +21,18 @@ GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 if not API_TOKEN:
     raise RuntimeError("Defina API_TOKEN no arquivo .env (veja .env.sample)")
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
+)
 logger = logging.getLogger(__name__)
 
 # O cliente só é criado se a chave existir; sem ela, o resto da API continua funcionando.
 groq_client = groq.Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
 if groq_client is None:
-    logger.warning("GROQ_API_KEY não definida: o endpoint /v1/gerar_historia ficará indisponível")
+    logger.warning(
+        "GROQ_API_KEY não definida: o endpoint /v1/gerar_historia ficará indisponível"
+    )
+
 
 # ---------------------------------------------------------------------------
 # Autenticação
@@ -37,7 +41,9 @@ if groq_client is None:
 # histórico do navegador. Por ser uma dependência global, o parâmetro de cabeçalho
 # aparece em "Parameters" de todos os endpoints no /docs.
 def verificar_token(
-    api_token: Annotated[str, Header(alias="X-API-Token", description="Token de acesso à API")],
+    api_token: Annotated[
+        str, Header(alias="X-API-Token", description="Token de acesso à API")
+    ],
 ) -> str:
     # compare_digest evita ataques de tempo (timing attacks) na comparação
     if not secrets.compare_digest(api_token, API_TOKEN):
@@ -64,6 +70,7 @@ app = FastAPI(
     },
     dependencies=[Depends(verificar_token)],
 )
+
 
 # ---------------------------------------------------------------------------
 # Modelos
@@ -97,6 +104,7 @@ class HistoriaOutput(BaseModel):
     tema: str
     historia: str
     modelo: str
+
 
 # ---------------------------------------------------------------------------
 # Endpoints
@@ -138,7 +146,9 @@ def soma_formato2(numero1: int, numero2: int):
 # Soma - Formato 3: parâmetros no corpo (JSON)
 @app.post("/soma/v3", response_model=Resultado, tags=["Operações Matemáticas"])
 def soma_formato3(numeros: Numeros):
-    logger.info(f"Soma v3 solicitada: numero1={numeros.numero1}, numero2={numeros.numero2}")
+    logger.info(
+        f"Soma v3 solicitada: numero1={numeros.numero1}, numero2={numeros.numero2}"
+    )
     total = numeros.numero1 + numeros.numero2
     logger.info(f"Soma v3 concluída: resultado={total}")
     return {"resultado": total}
@@ -146,7 +156,9 @@ def soma_formato3(numeros: Numeros):
 
 @app.post("/v1/divisao", response_model=Resultado, tags=["Operações Matemáticas"])
 def divisao(numeros: Numeros):
-    logger.info(f"Divisão solicitada: numero1={numeros.numero1}, numero2={numeros.numero2}")
+    logger.info(
+        f"Divisão solicitada: numero1={numeros.numero1}, numero2={numeros.numero2}"
+    )
 
     if numeros.numero2 == 0:
         logger.error(f"Tentativa de divisão por zero: numero1={numeros.numero1}")
@@ -160,7 +172,9 @@ def divisao(numeros: Numeros):
     return {"resultado": resultado}
 
 
-@app.post("/v1/operacao_matematica", response_model=Resultado, tags=["Operações Matemáticas"])
+@app.post(
+    "/v1/operacao_matematica", response_model=Resultado, tags=["Operações Matemáticas"]
+)
 def operacao_matematica(numeros: Numeros, operacao: TipoOperacao):
     logger.info(
         f"Operação matemática solicitada: operacao={operacao.value}, "
@@ -209,7 +223,10 @@ def gerar_historia(entrada: HistoriaInput):
             model=GROQ_MODEL,
             messages=[
                 {"role": "system", "content": PROMPT_SISTEMA},
-                {"role": "user", "content": f"Escreva uma história sobre: {entrada.tema}"},
+                {
+                    "role": "user",
+                    "content": f"Escreva uma história sobre: {entrada.tema}",
+                },
             ],
             temperature=0.9,
             # gpt-oss é um modelo de raciocínio: parte dos tokens vai para o "pensamento"
