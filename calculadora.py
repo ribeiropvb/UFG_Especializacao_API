@@ -4,25 +4,15 @@ Executar: uv run fastapi dev calculadora.py
 """
 
 import logging
-import os
-import secrets
 import time
 from enum import Enum
-from typing import Annotated
 
-from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
+from fastapi import FastAPI, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 # ---------------------------------------------------------------------------
 # Configuração
 # ---------------------------------------------------------------------------
-load_dotenv()
-
-API_TOKEN = os.getenv("API_TOKEN")
-if not API_TOKEN:
-    raise RuntimeError("Defina API_TOKEN no arquivo .env (veja .env.sample)")
-
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
 )
@@ -39,7 +29,7 @@ app = FastAPI(
 # Log de cada requisição
 # ---------------------------------------------------------------------------
 # O middleware envolve todas as requisições: registra método, rota, status e tempo,
-# inclusive as que falham na autenticação ou na validação.
+# inclusive as que falham na validação.
 @app.middleware("http")
 async def registrar_requisicao(request: Request, call_next):
     inicio = time.perf_counter()
@@ -49,23 +39,6 @@ async def registrar_requisicao(request: Request, call_next):
         f"{request.method} {request.url.path} -> {resposta.status_code} ({duracao_ms:.1f} ms)"
     )
     return resposta
-
-
-# ---------------------------------------------------------------------------
-# Autenticação
-# ---------------------------------------------------------------------------
-def verificar_token(
-    api_token: Annotated[
-        str, Header(alias="X-API-Token", description="Token de acesso à API")
-    ],
-) -> None:
-    # compare_digest evita ataques de tempo (timing attacks) na comparação
-    if not secrets.compare_digest(api_token, API_TOKEN):
-        logger.warning("Tentativa de acesso com token inválido")
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token de autenticação inválido",
-        )
 
 
 # ---------------------------------------------------------------------------
@@ -100,15 +73,10 @@ class CalculoSaida(BaseModel):
     summary="Realiza uma operação matemática",
     description=(
         "Recebe dois números e uma operação (`soma`, `subtracao`, `multiplicacao` "
-        "ou `divisao`) e retorna o resultado. Divisão por zero retorna **400**. "
-        "Requer o cabeçalho `X-API-Token`."
+        "ou `divisao`) e retorna o resultado. Divisão por zero retorna **400**."
     ),
     tags=["Calculadora"],
-    dependencies=[Depends(verificar_token)],
-    responses={
-        400: {"description": "Divisão por zero"},
-        401: {"description": "Token inválido"},
-    },
+    responses={400: {"description": "Divisão por zero"}},
 )
 def calcular(entrada: CalculoEntrada) -> CalculoSaida:
     logger.info(

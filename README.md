@@ -105,11 +105,10 @@ curl -X POST "http://localhost:8000/v1/gerar_historia" \
 
 ## Atividade prática: calculadora
 
-Arquivo [calculadora.py](calculadora.py). Um único endpoint, `POST /v1/calculadora`, que recebe a operação e os dois números no body:
+Arquivo [calculadora.py](calculadora.py). Um único endpoint, `POST /v1/calculadora`, que recebe a operação e os dois números no body. Não exige token nem `.env`.
 
 ```bash
 curl -X POST "http://localhost:8000/v1/calculadora" \
-     -H "X-API-Token: 123" \
      -H "Content-Type: application/json" \
      -d '{"operacao": "divisao", "numero1": 10, "numero2": 4}'
 ```
@@ -122,9 +121,8 @@ curl -X POST "http://localhost:8000/v1/calculadora" \
 |---|---|
 | Pydantic e Enum | `CalculoEntrada` valida o body; `Operacao(str, Enum)` limita a `soma`, `subtracao`, `multiplicacao`, `divisao` (outro valor → 422) |
 | Erro 400 na divisão por zero | `HTTPException(status_code=400)` |
-| Token no header | Dependência `verificar_token` lê `X-API-Token` e compara com `API_TOKEN` do `.env` |
 | Documentação | `summary`, `description`, `tags` e `responses` no decorador |
-| Log de cada requisição | Middleware HTTP registra método, rota, status e tempo de todas as requisições, inclusive as rejeitadas |
+| Log de cada requisição | Middleware HTTP registra método, rota, status e tempo de todas as requisições, inclusive as inválidas |
 
 Exemplo de log:
 
