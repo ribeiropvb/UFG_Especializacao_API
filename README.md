@@ -2,12 +2,35 @@
 
 API de estudo em FastAPI da disciplina **INF0412 - Construção de APIs para Inteligência Artificial** (Especialização UFG - Sistemas e Agentes Inteligentes).
 
-## Execução
+## Pré-requisitos
 
-Requer Python 3.13+ e [uv](https://docs.astral.sh/uv/).
+- [Git](https://git-scm.com/)
+- [Python](https://www.python.org/downloads/) 3.13+
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), gerenciador de pacotes e ambientes Python:
+
+  ```bash
+  # Linux/macOS
+  curl -LsSf https://astral.sh/uv/install.sh | sh
+
+  # Windows (PowerShell)
+  powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+  ```
+
+  Reinicie o terminal depois da instalação para o `uv` entrar no PATH.
+
+## Instalação
 
 ```bash
+git clone https://github.com/ribeiropvb/UFG_Especializacao_API.git
+cd UFG_Especializacao_API
 uv sync
+```
+
+O `uv sync` cria o `.venv` e instala as dependências travadas no `uv.lock`.
+
+## Execução
+
+```bash
 uv run fastapi dev main.py
 ```
 
