@@ -55,8 +55,11 @@ GROQ_MODEL=openai/gpt-oss-120b    # opcional
 
 ## Execução
 
+O projeto tem duas aplicações independentes. Rode a que quiser:
+
 ```bash
-uv run fastapi dev main.py
+uv run fastapi dev main.py          # API da aula
+uv run fastapi dev calculadora.py   # Atividade prática: calculadora
 ```
 
 Documentação interativa em http://localhost:8000/docs.
@@ -98,6 +101,37 @@ curl -X POST "http://localhost:8000/v1/gerar_historia" \
   "historia": "Era uma vez...",
   "modelo": "openai/gpt-oss-120b"
 }
+```
+
+## Atividade prática: calculadora
+
+Arquivo [calculadora.py](calculadora.py). Um único endpoint, `POST /v1/calculadora`, que recebe a operação e os dois números no body:
+
+```bash
+curl -X POST "http://localhost:8000/v1/calculadora" \
+     -H "X-API-Token: 123" \
+     -H "Content-Type: application/json" \
+     -d '{"operacao": "divisao", "numero1": 10, "numero2": 4}'
+```
+
+```json
+{ "operacao": "divisao", "numero1": 10.0, "numero2": 4.0, "resultado": 2.5 }
+```
+
+| Requisito | Como foi feito |
+|---|---|
+| Pydantic e Enum | `CalculoEntrada` valida o body; `Operacao(str, Enum)` limita a `soma`, `subtracao`, `multiplicacao`, `divisao` (outro valor → 422) |
+| Erro 400 na divisão por zero | `HTTPException(status_code=400)` |
+| Token no header | Dependência `verificar_token` lê `X-API-Token` e compara com `API_TOKEN` do `.env` |
+| Documentação | `summary`, `description`, `tags` e `responses` no decorador |
+| Log de cada requisição | Middleware HTTP registra método, rota, status e tempo de todas as requisições, inclusive as rejeitadas |
+
+Exemplo de log:
+
+```
+INFO - Cálculo solicitado: divisao(10.0, 0.0)
+ERROR - Divisão por zero: numero1=10.0
+INFO - POST /v1/calculadora -> 400 (2.1 ms)
 ```
 
 ## Erros
