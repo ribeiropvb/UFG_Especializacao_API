@@ -17,6 +17,7 @@ API de estudo em FastAPI da disciplina **INF0412 - Construção de APIs para Int
   ```
 
   Reinicie o terminal depois da instalação para o `uv` entrar no PATH.
+- Uma chave da API do [Groq](https://console.groq.com/keys) (gratuita)
 
 ## Instalação
 
@@ -28,6 +29,30 @@ uv sync
 
 O `uv sync` cria o `.venv` e instala as dependências travadas no `uv.lock`.
 
+## Configuração: crie o `.env`
+
+A API lê token e chaves de um arquivo `.env`, que **não vem no repositório**: ele guarda segredos e está no `.gitignore`. Crie o seu a partir do modelo:
+
+```bash
+cp .env.sample .env      # Windows: copy .env.sample .env
+```
+
+E preencha:
+
+```ini
+API_TOKEN=123                     # obrigatório: sem ele a API não sobe
+GROQ_API_KEY=gsk_...              # sua chave do Groq
+GROQ_MODEL=openai/gpt-oss-120b    # opcional
+```
+
+| Variável | Se faltar |
+|---|---|
+| `API_TOKEN` | A API não inicia (`RuntimeError`) |
+| `GROQ_API_KEY` | Só `/v1/gerar_historia` falha (503). O resto funciona |
+| `GROQ_MODEL` | Usa `openai/gpt-oss-120b` |
+
+> O `.env` só é lido quando o servidor sobe. Depois de editá-lo, pare o servidor (Ctrl+C) e inicie de novo; o reload automático não basta.
+
 ## Execução
 
 ```bash
@@ -38,11 +63,11 @@ Documentação interativa em http://localhost:8000/docs.
 
 ## Autenticação
 
-Todas as rotas exigem o parâmetro de query `api_token`, com o valor de `API_TOKEN` em [main.py](main.py) (padrão: `123`). A verificação é uma dependência global, declarada em `FastAPI(dependencies=[...])`.
+Todas as rotas exigem o cabeçalho `X-API-Token` com o valor de `API_TOKEN`. No `/docs`, ele aparece em **Parameters** de cada rota.
+
+O token vai no cabeçalho, e não na URL, porque URLs ficam gravadas em logs de acesso e no histórico do navegador.
 
 ## Endpoints
-
-As três versões da soma fazem a mesma conta. O que muda é a forma de enviar os parâmetros:
 
 | Método | Rota | Entrada |
 |---|---|---|
@@ -52,14 +77,27 @@ As três versões da soma fazem a mesma conta. O que muda é a forma de enviar o
 | POST | `/soma/v3` | body: `{"numero1": int, "numero2": int}` |
 | POST | `/v1/divisao` | body |
 | POST | `/v1/operacao_matematica` | body + query `operacao` (`soma`, `subtracao`, `multiplicacao`, `divisao`) |
+| POST | `/v1/gerar_historia` | body: `{"tema": str}` (3 a 200 caracteres) |
 
-As operações respondem `{"resultado": <int|float>}`.
+As três versões da soma fazem a mesma conta; muda só a forma de enviar os parâmetros. As operações matemáticas respondem `{"resultado": <int|float>}`.
+
+### Gerar história
+
+Monta um prompt com o tema, envia ao Groq e devolve a história gerada.
 
 ```bash
-curl -X POST "http://localhost:8000/v1/operacao_matematica?operacao=divisao&api_token=123" \
+curl -X POST "http://localhost:8000/v1/gerar_historia" \
+     -H "X-API-Token: 123" \
      -H "Content-Type: application/json" \
-     -d '{"numero1": 7, "numero2": 2}'
-# {"resultado":3.5}
+     -d '{"tema": "um robô que aprende a cozinhar"}'
+```
+
+```json
+{
+  "tema": "um robô que aprende a cozinhar",
+  "historia": "Era uma vez...",
+  "modelo": "openai/gpt-oss-120b"
+}
 ```
 
 ## Erros
@@ -67,9 +105,12 @@ curl -X POST "http://localhost:8000/v1/operacao_matematica?operacao=divisao&api_
 | Status | Causa |
 |---|---|
 | 400 | Divisão por zero |
-| 401 | `api_token` inválido |
-| 422 | `api_token` ausente ou entrada inválida (validação do Pydantic) |
+| 401 | `X-API-Token` inválido |
+| 422 | `X-API-Token` ausente ou entrada inválida |
+| 429 | Limite de requisições do Groq atingido |
+| 502 | Falha no Groq, como modelo inexistente (detalhes no log do servidor) |
+| 503 | `GROQ_API_KEY` ausente ou inválida |
 
 ## Logs
 
-Os logs usam o módulo `logging` e saem no console. Cada endpoint registra a entrada e o resultado em `INFO`. Uso de rota depreciada e token inválido saem em `WARNING`; divisão por zero sai em `ERROR`.
+Os logs saem no console. Cada endpoint registra a entrada e o resultado em `INFO`. Rota depreciada e token inválido saem em `WARNING`; divisão por zero e falhas do Groq, em `ERROR`.
